@@ -1,0 +1,133 @@
+{% extends 'vocabulary/base.html' %}
+
+{% block title %}Dashboard — WordNest{% endblock %}
+{% block topbar_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+  <div>
+    <h1>Welcome back{% if user.first_name %}, {{ user.first_name }}{% else %}, {{ user.username }}{% endif %} 👋</h1>
+    <p>Keep your streak alive and grow your vocabulary today.</p>
+  </div>
+  <div class="action-row">
+    <a class="btn btn-primary-grad" href="{% url 'practice_home' %}"><i class="bi bi-play-fill"></i> Continue Learning</a>
+    <a class="btn btn-soft" href="{% url 'practice_home' %}">Quick Practice</a>
+    <a class="btn btn-ghost" href="{% url 'word_add' %}"><i class="bi bi-plus-lg"></i> Add Word</a>
+  </div>
+</div>
+
+<div class="stat-grid mb-3">
+  <div class="card-soft stat-card">
+    <div class="label">Total words</div>
+    <div class="value">{{ stats.total_words }}</div>
+    <div class="icon-bubble icon-purple"><i class="bi bi-collection"></i></div>
+  </div>
+  <div class="card-soft stat-card">
+    <div class="label">Learned</div>
+    <div class="value">{{ stats.learned_words }}</div>
+    <div class="icon-bubble icon-green"><i class="bi bi-check2-circle"></i></div>
+  </div>
+  <div class="card-soft stat-card">
+    <div class="label">Still learning</div>
+    <div class="value">{{ stats.learning_words }}</div>
+    <div class="icon-bubble icon-blue"><i class="bi bi-hourglass-split"></i></div>
+  </div>
+  <div class="card-soft stat-card">
+    <div class="label">Day streak</div>
+    <div class="value">{{ stats.streak }}</div>
+    <div class="icon-bubble icon-orange"><i class="bi bi-fire"></i></div>
+  </div>
+</div>
+
+<div class="grid-2 mb-3">
+  <div class="card-soft">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <h2 class="h5 fw-bold mb-1">Today’s learning goal</h2>
+        <div class="text-muted small">{{ stats.practiced_today }} / {{ stats.daily_goal }} answers today</div>
+      </div>
+      <strong>{{ stats.goal_percent }}%</strong>
+    </div>
+    <div class="progress-modern mb-3"><div class="bar" style="width: {{ stats.goal_percent }}%"></div></div>
+    <div class="row g-3">
+      <div class="col-6">
+        <div class="p-3 rounded-4" style="background: var(--purple-soft);">
+          <div class="small text-muted">Practice sessions</div>
+          <div class="fs-4 fw-bold">{{ stats.session_count }}</div>
+        </div>
+      </div>
+      <div class="col-6">
+        <div class="p-3 rounded-4" style="background: var(--blue-soft);">
+          <div class="small text-muted">Accuracy</div>
+          <div class="fs-4 fw-bold">{{ stats.accuracy }}%</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-soft">
+    <h2 class="h5 fw-bold mb-3">Weekly activity</h2>
+    <canvas id="weekChart" height="160"></canvas>
+  </div>
+</div>
+
+<div class="card-soft">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h5 fw-bold mb-0">Recent vocabulary</h2>
+    <a href="{% url 'word_list' %}">View all</a>
+  </div>
+  {% if recent_words %}
+  <div class="row g-3">
+    {% for word in recent_words %}
+    <div class="col-md-6 col-xl-4">
+      <div class="word-card h-100">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <p class="english">{{ word.english }}</p>
+            <p class="translation">{{ word.translation }}</p>
+          </div>
+          <button class="btn btn-sm btn-ghost" type="button" data-speak="{{ word.english }}"><i class="bi bi-volume-up"></i></button>
+        </div>
+        {% if word.example %}<div class="example">“{{ word.example }}”</div>{% endif %}
+        <span class="badge-status {% if word.is_learned %}badge-learned{% else %}badge-learning{% endif %}">
+          {% if word.is_learned %}Learned{% else %}Learning{% endif %}
+        </span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i class="bi bi-journal-plus"></i>
+    <p class="mt-2 mb-3">No words yet. Add your first word to start learning.</p>
+    <a class="btn btn-primary-grad" href="{% url 'word_add' %}">Add New Word</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  const week = {{ week_json|safe }};
+  new Chart(document.getElementById('weekChart'), {
+    type: 'bar',
+    data: {
+      labels: week.labels,
+      datasets: [{
+        label: 'Sessions',
+        data: week.counts,
+        borderRadius: 10,
+        backgroundColor: 'rgba(108, 77, 255, 0.75)',
+      }],
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false } },
+        y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#eef1f7' } },
+      },
+    },
+  });
+</script>
+{% endblock %}

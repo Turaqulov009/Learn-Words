@@ -1,0 +1,88 @@
+{% extends 'vocabulary/base.html' %}
+{% block title %}Multiple Choice — WordNest{% endblock %}
+{% block topbar_title %}Multiple Choice{% endblock %}
+
+{% block content %}
+<div class="practice-shell">
+  <div class="d-flex justify-content-between mb-3">
+    <div>
+      <h1 class="h3 fw-bold mb-0">Multiple Choice</h1>
+      <div class="text-muted" id="counter">Question 1</div>
+    </div>
+    <a href="{% url 'practice_home' %}" class="btn btn-ghost btn-sm">Back</a>
+  </div>
+
+  <div class="card-soft" id="active">
+    <div class="text-muted small mb-2">What is the Uzbek translation?</div>
+    <h2 class="display-6 fw-bold mb-1" id="prompt"></h2>
+    <div class="text-muted mb-3" id="hint"></div>
+    <div id="options" class="d-grid gap-2 mb-3"></div>
+    <div id="feedback" class="mb-3 fw-semibold"></div>
+    <button class="btn btn-primary-grad d-none" id="btnNext" type="button">Next Question</button>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const questions = {{ questions_json|safe }};
+  const timer = createTimer();
+  let index = 0;
+  const answers = [];
+  let locked = false;
+
+  const optionsEl = document.getElementById('options');
+  const feedback = document.getElementById('feedback');
+  const btnNext = document.getElementById('btnNext');
+
+  function show() {
+    locked = false;
+    feedback.textContent = '';
+    btnNext.classList.add('d-none');
+    const q = questions[index];
+    document.getElementById('counter').textContent = `Question ${index + 1} of ${questions.length}`;
+    document.getElementById('prompt').textContent = q.prompt;
+    document.getElementById('hint').textContent = q.pronunciation || 'Choose one answer';
+    optionsEl.innerHTML = '';
+    q.options.forEach((opt) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'option-btn';
+      btn.textContent = opt;
+      btn.addEventListener('click', () => choose(opt, btn));
+      optionsEl.appendChild(btn);
+    });
+  }
+
+  function choose(selected, btn) {
+    if (locked) return;
+    locked = true;
+    const q = questions[index];
+    const correct = selected === q.answer;
+    answers.push({ id: q.id, selected });
+    [...optionsEl.children].forEach((el) => {
+      el.disabled = true;
+      if (el.textContent === q.answer) el.classList.add('correct');
+    });
+    if (!correct) btn.classList.add('incorrect');
+    feedback.textContent = correct ? 'Correct!' : `Incorrect. Answer: ${q.answer}`;
+    feedback.style.color = correct ? 'var(--green)' : 'var(--red)';
+    btnNext.classList.remove('d-none');
+  }
+
+  async function finish() {
+    const data = await postJSON('{% url "practice_multiple_choice_result" %}', {
+      answers,
+      duration_seconds: timer.seconds(),
+    });
+    if (data.redirect) location.href = data.redirect;
+  }
+
+  btnNext.addEventListener('click', () => {
+    index += 1;
+    if (index >= questions.length) finish();
+    else show();
+  });
+  show();
+</script>
+{% endblock %}

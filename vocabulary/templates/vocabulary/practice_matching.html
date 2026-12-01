@@ -1,0 +1,93 @@
+{% extends 'vocabulary/base.html' %}
+{% block title %}Matching — WordNest{% endblock %}
+{% block topbar_title %}Matching{% endblock %}
+
+{% block content %}
+<div class="practice-shell">
+  <div class="d-flex justify-content-between mb-3">
+    <div>
+      <h1 class="h3 fw-bold mb-0">Matching</h1>
+      <div class="text-muted" id="status">Matched 0</div>
+    </div>
+    <a href="{% url 'practice_home' %}" class="btn btn-ghost btn-sm">Back</a>
+  </div>
+  <div class="card-soft">
+    <div class="match-board" id="board">
+      <div id="left"></div>
+      <div id="right"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const leftItems = {{ left_json|safe }};
+  const rightItems = {{ right_json|safe }};
+  const timer = createTimer();
+  let selectedLeft = null;
+  let selectedRight = null;
+  const pairs = [];
+  const failed = [];
+  let matched = 0;
+  const total = leftItems.length;
+
+  function render() {
+    const leftEl = document.getElementById('left');
+    const rightEl = document.getElementById('right');
+    leftEl.innerHTML = '<div class="fw-bold mb-2">English</div>';
+    rightEl.innerHTML = '<div class="fw-bold mb-2">Uzbek</div>';
+    leftItems.forEach((item) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'match-item' + (item.matched ? ' matched' : '') + (selectedLeft?.id === item.id ? ' selected' : '') + (item.wrong ? ' wrong' : '');
+      btn.textContent = item.text;
+      btn.disabled = !!item.matched;
+      btn.addEventListener('click', () => { selectedLeft = item; tryMatch(); render(); });
+      leftEl.appendChild(btn);
+    });
+    rightItems.forEach((item) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'match-item' + (item.matched ? ' matched' : '') + (selectedRight?.id === item.id ? ' selected' : '') + (item.wrong ? ' wrong' : '');
+      btn.textContent = item.text;
+      btn.disabled = !!item.matched;
+      btn.addEventListener('click', () => { selectedRight = item; tryMatch(); render(); });
+      rightEl.appendChild(btn);
+    });
+    document.getElementById('status').textContent = `Matched ${matched} of ${total}`;
+  }
+
+  function tryMatch() {
+    if (!selectedLeft || !selectedRight) return;
+    const correct = selectedLeft.id === selectedRight.id;
+    if (correct) {
+      selectedLeft.matched = true;
+      selectedRight.matched = true;
+      matched += 1;
+      pairs.push({ id: selectedLeft.id, left_id: selectedLeft.id, right_id: selectedRight.id, match: selectedRight.text });
+    } else {
+      selectedLeft.wrong = true;
+      selectedRight.wrong = true;
+      failed.push({ id: selectedLeft.id, match: selectedRight.text });
+      setTimeout(() => {
+        selectedLeft.wrong = false;
+        selectedRight.wrong = false;
+        render();
+      }, 400);
+    }
+    selectedLeft = null;
+    selectedRight = null;
+    if (matched >= total) finish();
+  }
+
+  async function finish() {
+    const data = await postJSON('{% url "practice_matching_result" %}', {
+      pairs, failed, duration_seconds: timer.seconds(),
+    });
+    if (data.redirect) location.href = data.redirect;
+  }
+
+  render();
+</script>
+{% endblock %}

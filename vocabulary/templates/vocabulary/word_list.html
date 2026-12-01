@@ -1,0 +1,80 @@
+{% extends 'vocabulary/base.html' %}
+
+{% block title %}My Vocabulary — WordNest{% endblock %}
+{% block topbar_title %}My Vocabulary{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+  <div>
+    <h1>My Vocabulary</h1>
+    <p>Search, filter, and manage the words you have saved.</p>
+  </div>
+  <a class="btn btn-primary-grad" href="{% url 'word_add' %}"><i class="bi bi-plus-lg"></i> Add New Word</a>
+</div>
+
+<form method="get" class="filters">
+  <input type="search" name="q" value="{{ q }}" class="form-control" style="max-width:280px" placeholder="Search words...">
+  <select name="category" class="form-select" style="max-width:180px">
+    <option value="">All categories</option>
+    {% for cat in categories %}
+      <option value="{{ cat.id }}" {% if category_id == cat.id|stringformat:'s' %}selected{% endif %}>{{ cat.name }}</option>
+    {% endfor %}
+  </select>
+  <select name="status" class="form-select" style="max-width:180px">
+    <option value="">All statuses</option>
+    <option value="learning" {% if status == 'learning' %}selected{% endif %}>Learning</option>
+    <option value="learned" {% if status == 'learned' %}selected{% endif %}>Learned</option>
+    <option value="difficult" {% if status == 'difficult' %}selected{% endif %}>Difficult</option>
+  </select>
+  <button class="btn btn-soft" type="submit">Filter</button>
+</form>
+
+{% if words %}
+<div class="row g-3">
+  {% for word in words %}
+  <div class="col-md-6 col-xl-4">
+    <div class="word-card h-100">
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <div>
+          <p class="english">{{ word.english }}</p>
+          <p class="translation">{{ word.translation }}</p>
+        </div>
+        <button class="btn btn-sm btn-ghost" type="button" data-speak="{{ word.english }}" title="Play pronunciation">
+          <i class="bi bi-volume-up-fill"></i>
+        </button>
+      </div>
+      {% if word.pronunciation %}<div class="small text-muted mb-2">{{ word.pronunciation }}</div>{% endif %}
+      {% if word.example %}<div class="example">“{{ word.example }}”</div>{% endif %}
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        {% if word.category %}<span class="badge-status badge-learning">{{ word.category.name }}</span>{% endif %}
+        {% if word.is_learned %}
+          <span class="badge-status badge-learned">Learned</span>
+        {% else %}
+          <span class="badge-status badge-learning">Learning</span>
+        {% endif %}
+        {% if word.is_difficult %}<span class="badge-status badge-difficult">Difficult</span>{% endif %}
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-sm btn-ghost" href="{% url 'word_edit' word.pk %}">Edit</a>
+        <form method="post" action="{% url 'word_toggle_learned' word.pk %}">{% csrf_token %}
+          <button class="btn btn-sm btn-soft" type="submit">{% if word.is_learned %}Unlearn{% else %}Mark learned{% endif %}</button>
+        </form>
+        <form method="post" action="{% url 'word_toggle_difficult' word.pk %}">{% csrf_token %}
+          <button class="btn btn-sm btn-ghost" type="submit">{% if word.is_difficult %}Not difficult{% else %}Difficult{% endif %}</button>
+        </form>
+        <form method="post" action="{% url 'word_delete' word.pk %}" onsubmit="return confirm('Delete this word?');">{% csrf_token %}
+          <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card-soft empty-state">
+  <i class="bi bi-search"></i>
+  <p class="mt-2 mb-3">No words found. Try another filter or add a new word.</p>
+  <a class="btn btn-primary-grad" href="{% url 'word_add' %}">Add New Word</a>
+</div>
+{% endif %}
+{% endblock %}

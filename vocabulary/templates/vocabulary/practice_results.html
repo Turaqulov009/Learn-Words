@@ -1,0 +1,57 @@
+{% extends 'vocabulary/base.html' %}
+
+{% block title %}Practice Results — WordNest{% endblock %}
+{% block topbar_title %}Results{% endblock %}
+
+{% block content %}
+<div class="practice-shell">
+  <div class="page-header text-center">
+    <h1>Great work!</h1>
+    <p>{{ session.get_practice_type_display }} session complete.</p>
+  </div>
+
+  <div class="card-soft mb-3 text-center">
+    <div class="display-5 fw-bold mb-2" style="background:linear-gradient(135deg,var(--purple),var(--blue));-webkit-background-clip:text;color:transparent;">
+      {{ session.accuracy }}%
+    </div>
+    <div class="text-muted mb-3">Accuracy</div>
+    <div class="row g-3 text-start">
+      <div class="col-6 col-md-3"><div class="p-3 rounded-4" style="background:var(--green-soft)"><div class="small text-muted">Correct</div><div class="fs-4 fw-bold">{{ session.score }}</div></div></div>
+      <div class="col-6 col-md-3"><div class="p-3 rounded-4" style="background:var(--red-soft)"><div class="small text-muted">Incorrect</div><div class="fs-4 fw-bold">{{ incorrect }}</div></div></div>
+      <div class="col-6 col-md-3"><div class="p-3 rounded-4" style="background:var(--purple-soft)"><div class="small text-muted">Points</div><div class="fs-4 fw-bold">{{ session.points }}</div></div></div>
+      <div class="col-6 col-md-3"><div class="p-3 rounded-4" style="background:var(--blue-soft)"><div class="small text-muted">Time</div><div class="fs-4 fw-bold">{{ session.duration_seconds }}s</div></div></div>
+    </div>
+  </div>
+
+  {% if need_practice %}
+  <div class="card-soft mb-3">
+    <h2 class="h5 fw-bold mb-3">Words that need more practice</h2>
+    <div class="d-flex flex-wrap gap-2">
+      {% for word in need_practice %}
+        <span class="badge-status badge-difficult">{{ word.english }} — {{ word.translation }}</span>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="action-row justify-content-center">
+    {% if session.practice_type == 'flashcards' %}
+      <a class="btn btn-primary-grad" href="{% url 'practice_flashcards' %}">Retry</a>
+    {% elif session.practice_type == 'multiple_choice' %}
+      <a class="btn btn-primary-grad" href="{% url 'practice_multiple_choice' %}">Retry</a>
+    {% elif session.practice_type == 'word_order' %}
+      <a class="btn btn-primary-grad" href="{% url 'practice_word_order' %}">Retry</a>
+    {% elif session.practice_type == 'matching' %}
+      <a class="btn btn-primary-grad" href="{% url 'practice_matching' %}">Retry</a>
+    {% elif session.practice_type == 'listening' %}
+      <a class="btn btn-primary-grad" href="{% url 'practice_listening' %}">Retry</a>
+    {% elif session.practice_type == 'fill_blanks' %}
+      <a class="btn btn-primary-grad" href="{% url 'practice_fill_blanks' %}">Retry</a>
+    {% else %}
+      <a class="btn btn-primary-grad" href="{% url 'virtual_tutor' %}?start=1">Retry</a>
+    {% endif %}
+    <a class="btn btn-soft" href="{% url 'practice_home' %}">Continue Learning</a>
+    <a class="btn btn-ghost" href="{% url 'home' %}">Dashboard</a>
+  </div>
+</div>
+{% endblock %}

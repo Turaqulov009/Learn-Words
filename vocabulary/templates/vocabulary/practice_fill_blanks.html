@@ -1,0 +1,85 @@
+{% extends 'vocabulary/base.html' %}
+{% block title %}Fill in the Blanks — WordNest{% endblock %}
+{% block topbar_title %}Fill in the Blanks{% endblock %}
+
+{% block content %}
+<div class="practice-shell">
+  <div class="d-flex justify-content-between mb-3">
+    <div>
+      <h1 class="h3 fw-bold mb-0">Fill in the Blanks</h1>
+      <div class="text-muted" id="counter">Question 1</div>
+    </div>
+    <a href="{% url 'practice_home' %}" class="btn btn-ghost btn-sm">Back</a>
+  </div>
+
+  <div class="card-soft">
+    <p class="fs-4 fw-semibold mb-2" id="sentence"></p>
+    <p class="text-muted mb-3" id="hint"></p>
+    <input type="text" id="answer" class="form-control form-control-lg mb-3" placeholder="Type the missing English word" autocomplete="off">
+    <div id="feedback" class="fw-semibold mb-3"></div>
+    <div class="action-row">
+      <button class="btn btn-soft" id="btnCheck" type="button">Check</button>
+      <button class="btn btn-primary-grad d-none" id="btnNext" type="button">Next</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const questions = {{ questions_json|safe }};
+  const timer = createTimer();
+  let index = 0;
+  const answers = [];
+  let locked = false;
+
+  const feedback = document.getElementById('feedback');
+  const btnNext = document.getElementById('btnNext');
+  const btnCheck = document.getElementById('btnCheck');
+  const input = document.getElementById('answer');
+
+  function show() {
+    locked = false;
+    feedback.textContent = '';
+    btnNext.classList.add('d-none');
+    btnCheck.disabled = false;
+    input.disabled = false;
+    input.value = '';
+    const q = questions[index];
+    document.getElementById('counter').textContent = `Question ${index + 1} of ${questions.length}`;
+    document.getElementById('sentence').textContent = q.sentence;
+    document.getElementById('hint').textContent = `Hint: ${q.translation}`;
+    input.focus();
+  }
+
+  function check() {
+    if (locked) return;
+    locked = true;
+    const q = questions[index];
+    const typed = input.value.trim();
+    const correct = typed.toLowerCase() === q.answer.toLowerCase();
+    answers.push({ id: q.id, typed });
+    feedback.textContent = correct ? 'Correct!' : `Answer: ${q.answer}`;
+    feedback.style.color = correct ? 'var(--green)' : 'var(--red)';
+    btnCheck.disabled = true;
+    input.disabled = true;
+    btnNext.classList.remove('d-none');
+  }
+
+  async function finish() {
+    const data = await postJSON('{% url "practice_fill_blanks_result" %}', {
+      answers, duration_seconds: timer.seconds(),
+    });
+    if (data.redirect) location.href = data.redirect;
+  }
+
+  btnCheck.addEventListener('click', check);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); check(); } });
+  btnNext.addEventListener('click', () => {
+    index += 1;
+    if (index >= questions.length) finish();
+    else show();
+  });
+  show();
+</script>
+{% endblock %}

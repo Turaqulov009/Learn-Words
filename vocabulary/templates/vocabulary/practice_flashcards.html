@@ -1,0 +1,96 @@
+{% extends 'vocabulary/base.html' %}
+{% block title %}Flashcards — WordNest{% endblock %}
+{% block topbar_title %}Flashcards{% endblock %}
+
+{% block content %}
+<div class="practice-shell">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h1 class="h3 fw-bold mb-0">Flashcards</h1>
+      <div class="text-muted" id="counter">Card 1</div>
+    </div>
+    <a href="{% url 'practice_home' %}" class="btn btn-ghost btn-sm">Back</a>
+  </div>
+
+  <div id="stage">
+    <div class="flip-card mb-3" id="card">
+      <div class="flip-inner">
+        <div class="flip-face front">
+          <div class="text-muted small mb-2">English</div>
+          <div class="big" id="frontWord"></div>
+          <div class="text-muted mt-2" id="frontHint">Tap to flip</div>
+        </div>
+        <div class="flip-face back">
+          <div class="text-muted small mb-2">Translation</div>
+          <div class="big" id="backWord"></div>
+          <div class="mt-3 text-muted" id="backExample"></div>
+        </div>
+      </div>
+    </div>
+    <div class="action-row justify-content-center">
+      <button class="btn btn-ghost" id="btnPrev" type="button"><i class="bi bi-arrow-left"></i> Previous</button>
+      <button class="btn btn-soft" id="btnReview" type="button">Need Practice</button>
+      <button class="btn btn-primary-grad" id="btnKnown" type="button">Known</button>
+      <button class="btn btn-ghost" id="btnNext" type="button">Next <i class="bi bi-arrow-right"></i></button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const words = {{ words_json|safe }};
+  const timer = createTimer();
+  let index = 0;
+  const knownIds = [];
+  const reviewIds = [];
+  const card = document.getElementById('card');
+
+  function render() {
+    const w = words[index];
+    card.classList.remove('is-flipped');
+    document.getElementById('counter').textContent = `Card ${index + 1} of ${words.length}`;
+    document.getElementById('frontWord').textContent = w.english;
+    document.getElementById('frontHint').textContent = w.pronunciation || 'Tap to flip';
+    document.getElementById('backWord').textContent = w.translation;
+    document.getElementById('backExample').textContent = w.example ? `“${w.example}”` : '';
+    document.getElementById('btnPrev').disabled = index === 0;
+  }
+
+  async function finish() {
+    const data = await postJSON('{% url "practice_flashcards_result" %}', {
+      known_ids: knownIds,
+      review_ids: reviewIds,
+      duration_seconds: timer.seconds(),
+    });
+    if (data.redirect) location.href = data.redirect;
+  }
+
+  function mark(known) {
+    const id = words[index].id;
+    if (known) {
+      if (!knownIds.includes(id) && !reviewIds.includes(id)) knownIds.push(id);
+    } else {
+      if (!reviewIds.includes(id) && !knownIds.includes(id)) reviewIds.push(id);
+    }
+    if (index < words.length - 1) {
+      index += 1;
+      render();
+    } else {
+      finish();
+    }
+  }
+
+  card.addEventListener('click', () => card.classList.toggle('is-flipped'));
+  document.getElementById('btnKnown').addEventListener('click', () => mark(true));
+  document.getElementById('btnReview').addEventListener('click', () => mark(false));
+  document.getElementById('btnNext').addEventListener('click', () => {
+    if (index < words.length - 1) { index += 1; render(); }
+    else finish();
+  });
+  document.getElementById('btnPrev').addEventListener('click', () => {
+    if (index > 0) { index -= 1; render(); }
+  });
+  render();
+</script>
+{% endblock %}

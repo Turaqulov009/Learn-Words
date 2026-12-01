@@ -1,0 +1,54 @@
+{% extends 'vocabulary/base.html' %}
+
+{% block title %}Practice Center — WordNest{% endblock %}
+{% block topbar_title %}Practice Center{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Practice Center</h1>
+  <p>Choose an activity. All exercises use your saved vocabulary only.</p>
+</div>
+
+<div class="card-soft mb-3">
+  <div class="d-flex flex-wrap gap-3 justify-content-between align-items-center">
+    <div>
+      <div class="fw-bold">Ready to learn</div>
+      <div class="text-muted small">{{ stats.total_words }} words · {{ with_examples }} with example sentences</div>
+    </div>
+    <a class="btn btn-primary-grad" href="{% url 'virtual_tutor' %}">Ask Virtual Tutor</a>
+  </div>
+</div>
+
+<div class="practice-grid">
+  <a class="practice-card" href="{% url 'practice_flashcards' %}">
+    <div class="emoji icon-purple"><i class="bi bi-layers-fill"></i></div>
+    <h3>Flashcards</h3>
+    <p>Flip beautiful cards and mark what you know.</p>
+  </a>
+  <a class="practice-card" href="{% url 'practice_multiple_choice' %}">
+    <div class="emoji icon-blue"><i class="bi bi-ui-checks-grid"></i></div>
+    <h3>Multiple Choice</h3>
+    <p>Pick the correct Uzbek translation.</p>
+  </a>
+  <a class="practice-card" href="{% url 'practice_word_order' %}">
+    <div class="emoji icon-teal"><i class="bi bi-sort-alpha-down"></i></div>
+    <h3>Word Order</h3>
+    <p>Rebuild your example sentences tile by tile.</p>
+  </a>
+  <a class="practice-card" href="{% url 'practice_listening' %}">
+    <div class="emoji icon-orange"><i class="bi bi-headphones"></i></div>
+    <h3>Listening</h3>
+    <p>Hear a word and choose what you heard.</p>
+  </a>
+  <a class="practice-card" href="{% url 'practice_matching' %}">
+    <div class="emoji icon-pink"><i class="bi bi-intersect"></i></div>
+    <h3>Matching</h3>
+    <p>Connect English words with Uzbek meanings.</p>
+  </a>
+  <a class="practice-card" href="{% url 'practice_fill_blanks' %}">
+    <div class="emoji icon-green"><i class="bi bi-input-cursor-text"></i></div>
+    <h3>Fill in the Blanks</h3>
+    <p>Complete your own example sentences.</p>
+  </a>
+</div>
+{% endblock %}

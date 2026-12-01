@@ -1,0 +1,125 @@
+{% extends 'vocabulary/base.html' %}
+{% block title %}Word Order — WordNest{% endblock %}
+{% block topbar_title %}Word Order{% endblock %}
+
+{% block content %}
+<div class="practice-shell">
+  <div class="d-flex justify-content-between mb-3">
+    <div>
+      <h1 class="h3 fw-bold mb-0">Word Order</h1>
+      <div class="text-muted" id="counter">Question 1</div>
+    </div>
+    <a href="{% url 'practice_home' %}" class="btn btn-ghost btn-sm">Back</a>
+  </div>
+
+  <div class="card-soft">
+    <div class="text-muted small mb-2">Rebuild the example sentence</div>
+    <div class="mb-2 fw-semibold" id="hint"></div>
+    <div class="mb-2 small text-muted">Your sentence</div>
+    <div class="tile-answer mb-3" id="answer"></div>
+    <div class="mb-2 small text-muted">Word bank</div>
+    <div class="tile-bank mb-3" id="bank"></div>
+    <div id="feedback" class="fw-semibold mb-3"></div>
+    <div class="action-row">
+      <button class="btn btn-soft" id="btnCheck" type="button">Check Answer</button>
+      <button class="btn btn-ghost" id="btnClear" type="button">Clear</button>
+      <button class="btn btn-primary-grad d-none" id="btnNext" type="button">Next</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const questions = {{ questions_json|safe }};
+  const timer = createTimer();
+  let index = 0;
+  let chosen = [];
+  const answers = [];
+  let checked = false;
+
+  const bank = document.getElementById('bank');
+  const answer = document.getElementById('answer');
+  const feedback = document.getElementById('feedback');
+  const btnNext = document.getElementById('btnNext');
+
+  function renderTiles() {
+    answer.innerHTML = '';
+    bank.innerHTML = '';
+    chosen.forEach((word, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'word-tile';
+      btn.textContent = word;
+      btn.addEventListener('click', () => {
+        if (checked) return;
+        chosen.splice(i, 1);
+        renderTiles();
+      });
+      answer.appendChild(btn);
+    });
+    const q = questions[index];
+    const remaining = [...q.shuffled];
+    chosen.forEach((w) => {
+      const pos = remaining.indexOf(w);
+      if (pos >= 0) remaining.splice(pos, 1);
+    });
+    remaining.forEach((word) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'word-tile';
+      btn.textContent = word;
+      btn.addEventListener('click', () => {
+        if (checked) return;
+        chosen.push(word);
+        renderTiles();
+      });
+      bank.appendChild(btn);
+    });
+  }
+
+  function show() {
+    checked = false;
+    chosen = [];
+    feedback.textContent = '';
+    btnNext.classList.add('d-none');
+    document.getElementById('btnCheck').disabled = false;
+    const q = questions[index];
+    document.getElementById('counter').textContent = `Question ${index + 1} of ${questions.length}`;
+    document.getElementById('hint').textContent = `Focus word: ${q.english} (${q.translation})`;
+    renderTiles();
+  }
+
+  document.getElementById('btnClear').addEventListener('click', () => {
+    if (checked) return;
+    chosen = [];
+    renderTiles();
+  });
+
+  document.getElementById('btnCheck').addEventListener('click', () => {
+    const q = questions[index];
+    const correct = JSON.stringify(chosen) === JSON.stringify(q.answer);
+    checked = true;
+    answers.push({ id: q.id, order: chosen.slice() });
+    feedback.textContent = correct ? 'Correct!' : `Not quite. Correct: ${q.answer.join(' ')}`;
+    feedback.style.color = correct ? 'var(--green)' : 'var(--red)';
+    document.getElementById('btnCheck').disabled = true;
+    btnNext.classList.remove('d-none');
+  });
+
+  async function finish() {
+    const data = await postJSON('{% url "practice_word_order_result" %}', {
+      answers,
+      duration_seconds: timer.seconds(),
+    });
+    if (data.redirect) location.href = data.redirect;
+  }
+
+  btnNext.addEventListener('click', () => {
+    index += 1;
+    if (index >= questions.length) finish();
+    else show();
+  });
+  show();
+</script>
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends 'vocabulary/base.html' %}
+{% block title %}Listening — WordNest{% endblock %}
+{% block topbar_title %}Listening Practice{% endblock %}
+
+{% block content %}
+<div class="practice-shell">
+  <div class="d-flex justify-content-between mb-3">
+    <div>
+      <h1 class="h3 fw-bold mb-0">Listening Practice</h1>
+      <div class="text-muted" id="counter">Word 1</div>
+    </div>
+    <a href="{% url 'practice_home' %}" class="btn btn-ghost btn-sm">Back</a>
+  </div>
+
+  <div class="card-soft text-center">
+    <button class="btn btn-primary-grad btn-lg mb-3" id="btnPlay" type="button">
+      <i class="bi bi-volume-up-fill"></i> Play word
+    </button>
+    <p class="text-muted mb-3">Choose the English word you heard.</p>
+    <div id="options" class="d-grid gap-2 text-start mb-3"></div>
+    <div id="feedback" class="fw-semibold mb-3"></div>
+    <button class="btn btn-primary-grad d-none" id="btnNext" type="button">Next</button>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const questions = {{ questions_json|safe }};
+  const timer = createTimer();
+  let index = 0;
+  const answers = [];
+  let locked = false;
+
+  const optionsEl = document.getElementById('options');
+  const feedback = document.getElementById('feedback');
+  const btnNext = document.getElementById('btnNext');
+
+  function show() {
+    locked = false;
+    feedback.textContent = '';
+    btnNext.classList.add('d-none');
+    const q = questions[index];
+    document.getElementById('counter').textContent = `Word ${index + 1} of ${questions.length}`;
+    optionsEl.innerHTML = '';
+    q.options.forEach((opt) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'option-btn';
+      btn.textContent = opt;
+      btn.addEventListener('click', () => choose(opt, btn));
+      optionsEl.appendChild(btn);
+    });
+    speakWord(q.english);
+  }
+
+  function choose(selected, btn) {
+    if (locked) return;
+    locked = true;
+    const q = questions[index];
+    const correct = selected === q.english;
+    answers.push({ id: q.id, selected });
+    [...optionsEl.children].forEach((el) => {
+      el.disabled = true;
+      if (el.textContent === q.english) el.classList.add('correct');
+    });
+    if (!correct) btn.classList.add('incorrect');
+    feedback.textContent = correct ? 'Correct!' : `It was “${q.english}” (${q.translation}).`;
+    feedback.style.color = correct ? 'var(--green)' : 'var(--red)';
+    btnNext.classList.remove('d-none');
+  }
+
+  async function finish() {
+    const data = await postJSON('{% url "practice_listening_result" %}', {
+      answers, duration_seconds: timer.seconds(),
+    });
+    if (data.redirect) location.href = data.redirect;
+  }
+
+  document.getElementById('btnPlay').addEventListener('click', () => speakWord(questions[index].english));
+  btnNext.addEventListener('click', () => {
+    index += 1;
+    if (index >= questions.length) finish();
+    else show();
+  });
+  show();
+</script>
+{% endblock %}

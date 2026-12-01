@@ -1,0 +1,64 @@
+{% extends 'vocabulary/base.html' %}
+
+{% block title %}Virtual Tutor — WordNest{% endblock %}
+{% block topbar_title %}Virtual Tutor{% endblock %}
+
+{% block content %}
+{% if not started %}
+<div class="page-header text-center">
+  <h1>Meet your Virtual Tutor</h1>
+  <p>A friendly quiz coach that only uses words from your vocabulary.</p>
+</div>
+<div class="card-soft text-center" style="max-width:640px;margin:0 auto;">
+  <div class="tutor-avatar"><i class="bi bi-robot"></i></div>
+  <h2 class="h4 fw-bold">Ready when you are</h2>
+  <p class="text-muted mb-4">You have {{ word_count }} saved words. The tutor will ask multiple-choice questions and give instant feedback.</p>
+  <a class="btn btn-primary-grad btn-lg" href="{% url 'virtual_tutor' %}?start=1">Start Practice</a>
+</div>
+{% else %}
+<div class="tutor-layout">
+  <div class="card-soft text-center">
+    <div class="tutor-avatar"><i class="bi bi-robot"></i></div>
+    <h2 class="h5 fw-bold">Tutor Nova</h2>
+    <p class="text-muted small mb-3">Practicing your saved vocabulary</p>
+    <div class="mb-2 small text-muted">Progress</div>
+    <div class="progress-modern mb-2">
+      {% widthratio index total 100 as pct %}
+      <div class="bar" style="width: {{ pct }}%"></div>
+    </div>
+    <div class="fw-bold">{{ index }} / {{ total }}</div>
+    <div class="text-muted small mt-2">Score: {{ score }}</div>
+  </div>
+
+  <div>
+    <div class="chat-bubble tutor">
+      <div class="small text-muted mb-1">Tutor</div>
+      <div class="fw-semibold">{{ question.prompt }}</div>
+      {% if question.pronunciation %}<div class="small text-muted mt-1">{{ question.pronunciation }}</div>{% endif %}
+      {% if question.example %}<div class="small mt-2">Example: “{{ question.example }}”</div>{% endif %}
+    </div>
+
+    {% if feedback %}
+      <div class="chat-bubble user">
+        <div class="fw-semibold {% if feedback.ok %}text-success{% else %}text-danger{% endif %}">{{ feedback.text }}</div>
+      </div>
+      <a class="btn btn-primary-grad" href="{% url 'virtual_tutor' %}?continue=1">Continue</a>
+    {% else %}
+    <div class="card-soft">
+      <form method="post" action="{% url 'virtual_tutor_answer' %}" class="d-grid gap-2">
+        {% csrf_token %}
+        {% for opt in question.options %}
+          <button class="option-btn" type="submit" name="selected" value="{{ opt }}">{{ opt }}</button>
+        {% endfor %}
+      </form>
+      <div class="mt-3">
+        <button class="btn btn-ghost btn-sm" type="button" data-speak="{{ question.english }}">
+          <i class="bi bi-volume-up"></i> Hear “{{ question.english }}”
+        </button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

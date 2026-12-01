@@ -1,0 +1,49 @@
+{% extends 'vocabulary/base.html' %}
+
+{% block title %}{{ title }} — WordNest{% endblock %}
+{% block topbar_title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>{{ title }}</h1>
+  <p>Enter vocabulary yourself. Nothing is generated automatically.</p>
+</div>
+
+<div class="card-soft" style="max-width:720px">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <div class="mb-3">
+      <label class="form-label fw-semibold" for="{{ form.english.id_for_label }}">English word *</label>
+      {{ form.english }}
+      {% if form.english.errors %}<div class="text-danger small">{{ form.english.errors|striptags }}</div>{% endif %}
+    </div>
+    <div class="mb-3">
+      <label class="form-label fw-semibold" for="{{ form.translation.id_for_label }}">Uzbek translation *</label>
+      {{ form.translation }}
+      {% if form.translation.errors %}<div class="text-danger small">{{ form.translation.errors|striptags }}</div>{% endif %}
+    </div>
+    <div class="mb-3">
+      <label class="form-label fw-semibold" for="{{ form.example.id_for_label }}">Example sentence</label>
+      {{ form.example }}
+    </div>
+    <div class="mb-3">
+      <label class="form-label fw-semibold" for="{{ form.pronunciation.id_for_label }}">Pronunciation</label>
+      {{ form.pronunciation }}
+    </div>
+    <div class="row g-3 mb-3">
+      <div class="col-md-6">
+        <label class="form-label fw-semibold" for="{{ form.category.id_for_label }}">Category</label>
+        {{ form.category }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold" for="{{ form.new_category.id_for_label }}">New category</label>
+        {{ form.new_category }}
+      </div>
+    </div>
+    <div class="action-row">
+      <button class="btn btn-primary-grad" type="submit"><i class="bi bi-check-lg"></i> Save Word</button>
+      <a class="btn btn-ghost" href="{% url 'word_list' %}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
