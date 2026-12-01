@@ -8,8 +8,12 @@ from .models import PracticeAnswer, PracticeSession, UserProfile, Word, WordProg
 
 
 def get_or_create_profile(user):
-    profile, _ = UserProfile.objects.get_or_create(user=user)
-    return profile
+    try:
+        profile, _ = UserProfile.objects.get_or_create(user=user)
+        return profile
+    except Exception:
+        # Safe fallback object if migrations are not applied yet.
+        return UserProfile(user=user, daily_goal=10, current_streak=0, longest_streak=0)
 
 
 def update_streak(user):
@@ -29,33 +33,49 @@ def update_streak(user):
 
 def practiced_today_count(user, day=None):
     day = day or timezone.localdate()
-    return PracticeAnswer.objects.filter(session__user=user, created_at__date=day).count()
+    try:
+        return PracticeAnswer.objects.filter(session__user=user, created_at__date=day).count()
+    except Exception:
+        return 0
 
 
 def user_stats(user):
-    total = Word.objects.filter(user=user).count()
-    progress_qs = WordProgress.objects.filter(user=user, word__user=user)
-    learned = progress_qs.filter(is_learned=True).count()
-    difficult = progress_qs.filter(is_difficult=True).count()
-    learning = max(total - learned, 0)
+    try:
+        total = Word.objects.filter(user=user).count()
+    except Exception:
+        total = 0
 
-    sessions = PracticeSession.objects.filter(user=user)
-    session_count = sessions.count()
-    totals = sessions.aggregate(score=Sum('score'), asked=Sum('total'), points=Sum('points'))
-    asked = totals['asked'] or 0
-    score = totals['score'] or 0
-    accuracy = int(round((score / asked) * 100)) if asked else 0
+    learned = difficult = learning = 0
+    session_count = accuracy = points = 0
+    try:
+        progress_qs = WordProgress.objects.filter(user=user, word__user=user)
+        learned = progress_qs.filter(is_learned=True).count()
+        difficult = progress_qs.filter(is_difficult=True).count()
+        learning = max(total - learned, 0)
+
+        sessions = PracticeSession.objects.filter(user=user)
+        session_count = sessions.count()
+        totals = sessions.aggregate(score=Sum('score'), asked=Sum('total'), points=Sum('points'))
+        asked = totals['asked'] or 0
+        score = totals['score'] or 0
+        points = totals['points'] or 0
+        accuracy = int(round((score / asked) * 100)) if asked else 0
+    except Exception:
+        learning = max(total - learned, 0)
 
     profile = get_or_create_profile(user)
     today = timezone.localdate()
     practiced_today = practiced_today_count(user, today)
-    goal = profile.daily_goal or 10
+    goal = getattr(profile, 'daily_goal', None) or 10
     goal_percent = min(100, int(round((practiced_today / goal) * 100))) if goal else 0
 
-    if profile.last_practice_date and profile.last_practice_date < today - timedelta(days=1):
-        if profile.current_streak:
-            profile.current_streak = 0
-            profile.save(update_fields=['current_streak'])
+    try:
+        if profile.last_practice_date and profile.last_practice_date < today - timedelta(days=1):
+            if profile.current_streak:
+                profile.current_streak = 0
+                profile.save(update_fields=['current_streak'])
+    except Exception:
+        pass
 
     return {
         'total_words': total,
@@ -65,9 +85,9 @@ def user_stats(user):
         'progress_percent': int(round((learned / total) * 100)) if total else 0,
         'session_count': session_count,
         'accuracy': accuracy,
-        'points': totals['points'] or 0,
-        'streak': profile.current_streak,
-        'longest_streak': profile.longest_streak,
+        'points': points,
+        'streak': getattr(profile, 'current_streak', 0) or 0,
+        'longest_streak': getattr(profile, 'longest_streak', 0) or 0,
         'daily_goal': goal,
         'practiced_today': practiced_today,
         'goal_percent': goal_percent,

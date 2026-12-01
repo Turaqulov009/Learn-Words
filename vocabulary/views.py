@@ -29,7 +29,11 @@ def signup(request):
         form = SignUpForm(request.POST)
         if form.is_valid():
             user = form.save()
-            get_or_create_profile(user)
+            try:
+                get_or_create_profile(user)
+            except Exception:
+                # Profile table may be missing until migrate finishes; login still works.
+                pass
             login(request, user)
             messages.success(request, 'Welcome to WordNest! Your account is ready.')
             return redirect('home')
