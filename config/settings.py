@@ -96,9 +96,38 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'config.wsgi.application'
 
-# Database: prefer DATABASE_URL (Render), else explicit PG vars, else sqlite locally.
+# Database selection:
+# 1) DATABASE_URL (recommended on Render)
+# 2) Explicit Postgres env vars with a real remote host
+# 3) SQLite fallback (local dev, or Render emergency if DATABASE_URL missing)
 DATABASE_URL = os.getenv('DATABASE_URL', '').strip()
 DB_ENGINE = os.getenv('DB_ENGINE', '').lower()
+DB_HOST = os.getenv('DB_HOST', '').strip()
+
+
+def _postgres_from_env():
+    return {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': os.getenv('DB_NAME', 'vocab_db'),
+            'USER': os.getenv('DB_USER', 'postgres'),
+            'PASSWORD': os.getenv('DB_PASSWORD', 'postgres'),
+            'HOST': DB_HOST or 'localhost',
+            'PORT': os.getenv('DB_PORT', '5432'),
+            'CONN_MAX_AGE': 600,
+            'OPTIONS': {'sslmode': 'require'} if ON_RENDER else {},
+        }
+    }
+
+
+def _sqlite():
+    return {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
+
 
 if DATABASE_URL:
     try:
@@ -112,12 +141,11 @@ if DATABASE_URL:
             )
         }
     except Exception:
-        # Fallback parser if dj_database_url is unavailable for any reason.
         url = urlparse(DATABASE_URL)
         DATABASES = {
             'default': {
                 'ENGINE': 'django.db.backends.postgresql',
-                'NAME': url.path[1:],
+                'NAME': (url.path or '/').lstrip('/') or 'vocab_db',
                 'USER': url.username,
                 'PASSWORD': url.password,
                 'HOST': url.hostname,
@@ -126,26 +154,17 @@ if DATABASE_URL:
                 'OPTIONS': {'sslmode': 'require'} if ON_RENDER else {},
             }
         }
-elif DB_ENGINE == 'postgresql' or (ON_RENDER and DB_ENGINE != 'sqlite'):
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.postgresql',
-            'NAME': os.getenv('DB_NAME', 'vocab_db'),
-            'USER': os.getenv('DB_USER', 'postgres'),
-            'PASSWORD': os.getenv('DB_PASSWORD', 'postgres'),
-            'HOST': os.getenv('DB_HOST', 'localhost'),
-            'PORT': os.getenv('DB_PORT', '5432'),
-            'CONN_MAX_AGE': 600,
-        }
-    }
+elif DB_ENGINE == 'postgresql' and DB_HOST and DB_HOST not in ('localhost', '127.0.0.1'):
+    DATABASES = _postgres_from_env()
+elif ON_RENDER:
+    # Avoid connecting to localhost Postgres on Render (common misconfig -> signup 500).
+    # SQLite keeps the site available until DATABASE_URL is configured.
+    print('WARNING: DATABASE_URL is not set on Render. Falling back to SQLite.')
+    DATABASES = _sqlite()
+elif DB_ENGINE == 'postgresql':
+    DATABASES = _postgres_from_env()
 else:
-    # Local default: sqlite so `runserver` works without Postgres.
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'db.sqlite3',
-        }
-    }
+    DATABASES = _sqlite()
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
