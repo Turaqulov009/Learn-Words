@@ -12,8 +12,21 @@ load_dotenv()
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv('SECRET_KEY', 'dev-only-insecure-key')
-DEBUG = os.getenv('DEBUG', 'True').lower() in ('1', 'true', 'yes')
-ALLOWED_HOSTS = [h.strip() for h in os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1,testserver').split(',') if h.strip()]
+
+DEBUG = os.getenv('DEBUG', 'False').lower() in ('1', 'true', 'yes')
+
+ALLOWED_HOSTS = [
+    h.strip()
+    for h in os.getenv(
+        'ALLOWED_HOSTS',
+        'localhost,127.0.0.1,testserver,learn-words-2.onrender.com'
+    ).split(',')
+    if h.strip()
+]
+
+CSRF_TRUSTED_ORIGINS = [
+    'https://learn-words-2.onrender.com',
+].strip()
 
 INSTALLED_APPS = [
     'django.contrib.admin',
