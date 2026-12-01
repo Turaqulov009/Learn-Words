@@ -1,14 +1,16 @@
 import json
+import logging
 import random
 import re
 
 from django.contrib import messages
-from django.contrib.auth import login, update_session_auth_hash
+from django.contrib.auth import get_user_model, login, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
+from django.db import connection, transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from .forms import AppPasswordChangeForm, SettingsForm, SignUpForm, WordForm
 from .models import Category, PracticeAnswer, PracticeSession, Word, WordProgress
@@ -21,6 +23,65 @@ from .services import (
     weekly_activity,
 )
 
+logger = logging.getLogger(__name__)
+
+
+@require_GET
+def health(request):
+    """Lightweight production diagnostics (no secrets)."""
+    payload = {'ok': False}
+    try:
+        connection.ensure_connection()
+        payload['database'] = 'ok'
+    except Exception as exc:
+        payload['database'] = f'{type(exc).__name__}: {exc}'
+        return JsonResponse(payload, status=500)
+
+    try:
+        tables = set(connection.introspection.table_names())
+    except Exception as exc:
+        payload['tables_error'] = f'{type(exc).__name__}: {exc}'
+        tables = set()
+
+    payload['tables'] = {
+        'auth_user': 'auth_user' in tables,
+        'vocabulary_userprofile': 'vocabulary_userprofile' in tables,
+        'vocabulary_word': 'vocabulary_word' in tables,
+        'vocabulary_wordprogress': 'vocabulary_wordprogress' in tables,
+        'vocabulary_practicesession': 'vocabulary_practicesession' in tables,
+        'vocabulary_practiceanswer': 'vocabulary_practiceanswer' in tables,
+    }
+
+    try:
+        from django.db.migrations.recorder import MigrationRecorder
+
+        applied = list(
+            MigrationRecorder.Migration.objects.filter(app='vocabulary')
+            .values_list('name', flat=True)
+        )
+        payload['vocabulary_migrations'] = applied
+    except Exception as exc:
+        payload['vocabulary_migrations'] = f'{type(exc).__name__}: {exc}'
+
+    User = get_user_model()
+    try:
+        with transaction.atomic():
+            User.objects.create_user(
+                username='__healthcheck_tmp__',
+                password='HealthCheck123!',
+            )
+            transaction.set_rollback(True)
+        payload['create_user'] = 'ok'
+    except Exception as exc:
+        payload['create_user'] = f'{type(exc).__name__}: {exc}'
+
+    payload['ok'] = (
+        payload.get('database') == 'ok'
+        and payload['tables'].get('auth_user')
+        and payload.get('create_user') == 'ok'
+    )
+    return JsonResponse(payload)
+
 
 def signup(request):
     if request.user.is_authenticated:
@@ -28,13 +89,22 @@ def signup(request):
     if request.method == 'POST':
         form = SignUpForm(request.POST)
         if form.is_valid():
-            user = form.save()
+            try:
+                user = form.save()
+            except Exception:
+                logger.exception('signup: form.save failed')
+                messages.error(request, 'Could not create account. Please try again.')
+                return render(request, 'registration/signup.html', {'form': form})
             try:
                 get_or_create_profile(user)
             except Exception:
-                # Profile table may be missing until migrate finishes; login still works.
-                pass
-            login(request, user)
+                logger.exception('signup: profile create failed for user %s', user.pk)
+            try:
+                login(request, user)
+            except Exception:
+                logger.exception('signup: login failed for user %s', user.pk)
+                messages.success(request, 'Account created. Please log in.')
+                return redirect('login')
             messages.success(request, 'Welcome to WordNest! Your account is ready.')
             return redirect('home')
     else:
