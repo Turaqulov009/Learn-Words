@@ -24,10 +24,6 @@ ALLOWED_HOSTS = [
     if h.strip()
 ]
 
-CSRF_TRUSTED_ORIGINS = [
-    'https://learn-words-2.onrender.com',
-].strip()
-
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
